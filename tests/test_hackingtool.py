@@ -15,7 +15,7 @@ class GeradorSenhaTests(unittest.TestCase):
         self.assertEqual(len(senha), 16)
         self.assertRegex(senha, r"[a-z]")
         self.assertRegex(senha, r"[A-Z]")
-        self.assertRegex(senha, r"\\d")
+        self.assertRegex(senha, r"\d")
         self.assertTrue(any(c in SIMBOLOS for c in senha))
         self.assertTrue(avaliar_senha(senha)[0].startswith("Forte"))
 

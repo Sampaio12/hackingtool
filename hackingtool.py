@@ -109,7 +109,7 @@ def parse_private_host(value):
         raise argparse.ArgumentTypeError(
             "Por segurança, o scan aceita apenas RFC1918, ULA, loopback ou link-local."
         )
-    if address.is_multicast or address.is_unspecified or address.is_reserved:
+    if address.is_multicast or address.is_unspecified:
         raise argparse.ArgumentTypeError("Endereço IP não permitido para scan.")
     return str(address)
 

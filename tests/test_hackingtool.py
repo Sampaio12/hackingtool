@@ -54,7 +54,8 @@ class InputAndLogSafetyTests(unittest.TestCase):
         self.assertEqual(parse_private_host("127.0.0.1"), "127.0.0.1")
         self.assertEqual(parse_private_host("192.168.1.1"), "192.168.1.1")
         self.assertEqual(parse_private_host("::1"), "::1")
-        for host in ("example.com", "8.8.8.8", "0.0.0.0", "224.0.0.1"):
+        self.assertEqual(parse_private_host("fc00::1"), "fc00::1")
+        for host in ("example.com", "8.8.8.8", "0.0.0.0", "224.0.0.1", "192.0.0.9"):
             with self.subTest(host=host):
                 with self.assertRaises(Exception):
                     parse_private_host(host)

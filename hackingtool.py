@@ -102,7 +102,12 @@ def cmd_senha(args):
         for p in pontos:
             print(f"  - {p}")
     if args.gerar is not None:
-        print(f"Senha gerada ({args.gerar} caracteres): {gerar_senha(args.gerar)}")
+        try:
+            senha = gerar_senha(args.gerar)
+        except ValueError as exc:
+            print(f"Erro: {exc}", file=sys.stderr)
+            raise SystemExit(2)
+        print(f"Senha gerada ({args.gerar} caracteres): {senha}")
         print("Guarde-a num gerenciador de senhas. Não a reuse em outros sites.")
     if not args.avaliar and args.gerar is None:
         print("Use --avaliar \"Exemplo123!\" ou --gerar 16")

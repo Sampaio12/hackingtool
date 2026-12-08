@@ -166,15 +166,19 @@ def cmd_scan(args):
     print(f"Inventário defensivo de {host} — {len(portas)} portas")
     abertas = []
     for porta in portas:
-        sock = socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET, socket.SOCK_STREAM)
-        sock.settimeout(0.5)
+        sock = None
         try:
-            if sock.connect_ex((host, porta)) == 0:
+            family = socket.AF_INET6 if ":" in host else socket.AF_INET
+            sock = socket.socket(family, socket.SOCK_STREAM)
+            sock.settimeout(0.5)
+            destination = (host, porta, 0, 0) if family == socket.AF_INET6 else (host, porta)
+            if sock.connect_ex(destination) == 0:
                 abertas.append(porta)
         except OSError as exc:
             print(f"Aviso: não foi possível verificar {porta}/tcp: {exc}", file=sys.stderr)
         finally:
-            sock.close()
+            if sock is not None:
+                sock.close()
     if not abertas:
         print("Nenhuma porta aberta entre as verificadas.")
         return

@@ -1,4 +1,7 @@
 import unittest
+import subprocess
+import sys
+from pathlib import Path
 
 from hackingtool import (
     SIMBOLOS,
@@ -29,6 +32,16 @@ class GeradorSenhaTests(unittest.TestCase):
             with self.subTest(tamanho=tamanho):
                 with self.assertRaises(ValueError):
                     gerar_senha(tamanho)
+
+    def test_cli_reports_invalid_length_cleanly(self):
+        script = Path(__file__).resolve().parents[1] / "hackingtool.py"
+        result = subprocess.run(
+            [sys.executable, str(script), "senha", "--gerar", "7"],
+            capture_output=True, text=True, timeout=5,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("entre 8 e 1024", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
 
     def test_many_generated_passwords_are_strong(self):
         for _ in range(100):

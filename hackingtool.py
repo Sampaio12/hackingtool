@@ -1,22 +1,11 @@
 #!/usr/bin/env python3
-"""
-hackingtool — Kit defensivo de segurança em Python.
+"""hackingtool — defensive local security helpers.
 
-Um só comando, três ferramentas para estudar e proteger:
-  1. senha — avalia uma senha de exemplo e gera uma senha forte
-  2. scan  — inventário de portas abertas na SUA rede
-  3. log   — detecta força bruta em logs SSH
-
-Uso defensivo e educacional. Use apenas na sua rede, nos seus
-servidores, ou com autorização explícita do dono.
-
-Exemplos:
-    python hackingtool.py senha --avaliar "Teste123!"
-    python hackingtool.py senha --gerar 16
-    python hackingtool.py scan --host 127.0.0.1
-    python hackingtool.py log --log exemplo_auth.log --limite 5
+Use only on networks and systems you own or are explicitly authorized to test.
 """
 import argparse
+import getpass
+import ipaddress
 import re
 import secrets
 import socket
@@ -27,6 +16,7 @@ from collections import Counter, defaultdict
 SIMBOLOS = "!@#$%&*?+-="
 TAMANHO_MINIMO = 8
 TAMANHO_MAXIMO = 1024
+MAX_PORTAS_POR_SCAN = 256
 
 PORTAS_COMUNS = {
     21: ("FTP", "alto — transfere senha sem criptografia"),
@@ -41,21 +31,25 @@ PORTAS_COMUNS = {
 }
 
 PADRAO_FALHA = re.compile(
-    r"Failed password for (?:invalid user )?(\S+) from (\d+\.\d+\.\d+\.\d+)"
+    r"Failed password for (?:invalid user )?(\S+) from (\S+)"
 )
-PADRAO_ACEITO = re.compile(
-    r"Accepted password for (\S+) from (\d+\.\d+\.\d+\.\d+)"
-)
+COMMON_PASSWORDS = {
+    "123456", "12345678", "password", "password123", "senha", "senha123",
+    "admin", "admin123", "qwerty", "qwerty123", "letmein", "welcome",
+    "iloveyou",
+}
 
 
-# ---------- senha ----------
 def avaliar_senha(senha):
+    """Heuristic example-password score; not a password breach/dictionary check."""
+    if not isinstance(senha, str) or not senha or len(senha) > TAMANHO_MAXIMO:
+        raise ValueError("A senha deve ser texto com 1 a 1024 caracteres.")
     nota = 0
     pontos = []
     if len(senha) >= 12:
         nota += 2
         pontos.append("tamanho >= 12")
-    elif len(senha) >= 8:
+    elif len(senha) >= TAMANHO_MINIMO:
         nota += 1
         pontos.append("tamanho >= 8")
     else:
@@ -71,10 +65,11 @@ def avaliar_senha(senha):
             pontos.append(f"tem {nome}")
         else:
             pontos.append(f"falta {nome}")
-    if senha.lower() in ("123456", "senha", "password", "admin", "12345678"):
+    normalized = re.sub(r"[^a-z0-9]", "", senha.lower())
+    if normalized in COMMON_PASSWORDS:
         nota = 0
-        pontos.append("senha muito comum — troque imediatamente")
-    veredito = "Forte ✅" if nota >= 5 else "Média ⚠️" if nota >= 3 else "Fraca ❌"
+        pontos.append("senha comum — não a utilize")
+    veredito = "Forte (heurística) ✅" if nota >= 5 else "Média ⚠️" if nota >= 3 else "Fraca ❌"
     return veredito, nota, pontos
 
 
@@ -94,13 +89,59 @@ def gerar_senha(tamanho=16):
     return "".join(caracteres)
 
 
+def parse_private_host(value):
+    """Accept private, loopback, or link-local IP literals only; never resolve DNS."""
+    try:
+        address = ipaddress.ip_address(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("Use um endereço IP literal, não um hostname.") from exc
+    if not (address.is_private or address.is_loopback or address.is_link_local):
+        raise argparse.ArgumentTypeError("Por segurança, o scan aceita apenas IP privado, loopback ou link-local.")
+    if address.is_multicast or address.is_unspecified or address.is_reserved:
+        raise argparse.ArgumentTypeError("Endereço IP não permitido para scan.")
+    return str(address)
+
+
+def parse_portas(value):
+    try:
+        raw = [item.strip() for item in value.split(",")]
+        if not raw or any(not item for item in raw):
+            raise ValueError
+        portas = [int(item) for item in raw]
+    except (AttributeError, ValueError) as exc:
+        raise argparse.ArgumentTypeError("Informe portas inteiras separadas por vírgula.") from exc
+    if len(portas) > MAX_PORTAS_POR_SCAN:
+        raise argparse.ArgumentTypeError(f"Limite de {MAX_PORTAS_POR_SCAN} portas por scan.")
+    if any(porta < 1 or porta > 65535 for porta in portas):
+        raise argparse.ArgumentTypeError("As portas devem estar entre 1 e 65535.")
+    if len(set(portas)) != len(portas):
+        raise argparse.ArgumentTypeError("Não repita portas na lista.")
+    return portas
+
+
+def positive_int(value):
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError) as exc:
+        raise argparse.ArgumentTypeError("Informe um inteiro positivo.") from exc
+    if parsed < 1:
+        raise argparse.ArgumentTypeError("O limite deve ser maior que zero.")
+    return parsed
+
+
+# ---------- senha ----------
 def cmd_senha(args):
     if args.avaliar:
-        veredito, nota, pontos = avaliar_senha(args.avaliar)
-        print(f"Senha: {'*' * len(args.avaliar)}")
+        try:
+            senha = getpass.getpass("Senha de exemplo (entrada oculta; não use sua senha real): ")
+            veredito, nota, pontos = avaliar_senha(senha)
+        except (EOFError, ValueError) as exc:
+            print(f"Erro: {exc}", file=sys.stderr)
+            raise SystemExit(2)
         print(f"Nota: {nota}/6 — {veredito}")
-        for p in pontos:
-            print(f"  - {p}")
+        for ponto in pontos:
+            print(f"  - {ponto}")
+        print("A avaliação é heurística e não consulta bases de senhas vazadas.")
     if args.gerar is not None:
         try:
             senha = gerar_senha(args.gerar)
@@ -110,24 +151,32 @@ def cmd_senha(args):
         print(f"Senha gerada ({args.gerar} caracteres): {senha}")
         print("Guarde-a num gerenciador de senhas. Não a reuse em outros sites.")
     if not args.avaliar and args.gerar is None:
-        print("Use --avaliar \"Exemplo123!\" ou --gerar 16")
+        print("Use --avaliar (entrada oculta) ou --gerar 16")
 
 
 # ---------- scan ----------
 def cmd_scan(args):
-    portas = [int(p) for p in args.portas.split(",") if p.strip().isdigit()]
-    print(f"Escaneando {args.host} ...")
+    try:
+        host = parse_private_host(args.host)
+        portas = args.portas if isinstance(args.portas, list) else parse_portas(args.portas)
+    except argparse.ArgumentTypeError as exc:
+        print(f"Erro: {exc}", file=sys.stderr)
+        raise SystemExit(2)
+
+    print(f"Inventário defensivo de {host} — {len(portas)} portas")
     abertas = []
     for porta in portas:
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.settimeout(0.5)
+        sock = socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET, socket.SOCK_STREAM)
+        sock.settimeout(0.5)
         try:
-            if s.connect_ex((args.host, porta)) == 0:
+            if sock.connect_ex((host, porta)) == 0:
                 abertas.append(porta)
+        except OSError as exc:
+            print(f"Aviso: não foi possível verificar {porta}/tcp: {exc}", file=sys.stderr)
         finally:
-            s.close()
+            sock.close()
     if not abertas:
-        print("Nenhuma porta aberta entre as verificadas. Bom sinal.")
+        print("Nenhuma porta aberta entre as verificadas.")
         return
     print(f"\nPortas abertas: {len(abertas)}")
     for porta in abertas:
@@ -142,28 +191,33 @@ def cmd_log(args):
     usuarios_por_ip = defaultdict(set)
     total_falhas = 0
     try:
-        with open(args.log, encoding="utf-8", errors="ignore") as f:
-            for linha in f:
-                m = PADRAO_FALHA.search(linha)
-                if m:
-                    usuario, ip = m.groups()
-                    tentativas[ip] += 1
-                    usuarios_por_ip[ip].add(usuario)
-                    total_falhas += 1
-    except FileNotFoundError:
-        print(f"Arquivo não encontrado: {args.log}", file=sys.stderr)
-        sys.exit(2)
+        with open(args.log, encoding="utf-8", errors="replace") as arquivo:
+            for linha in arquivo:
+                match = PADRAO_FALHA.search(linha)
+                if not match:
+                    continue
+                usuario, ip_texto = match.groups()
+                try:
+                    ip = str(ipaddress.ip_address(ip_texto))
+                except ValueError:
+                    continue
+                tentativas[ip] += 1
+                usuarios_por_ip[ip].add(usuario)
+                total_falhas += 1
+    except OSError as exc:
+        print(f"Não foi possível ler o log: {exc}", file=sys.stderr)
+        raise SystemExit(2)
 
     print("=== hackingtool — Detector de força bruta SSH ===")
     print(f"Total de tentativas falhas: {total_falhas}")
     print(f"IPs distintos com falha: {len(tentativas)}")
     suspeitos = {ip: n for ip, n in tentativas.items() if n >= args.limite}
     print(f"IPs suspeitos (>= {args.limite} falhas): {len(suspeitos)}")
-    for ip, n in sorted(suspeitos.items(), key=lambda x: -x[1]):
+    for ip, quantidade in sorted(suspeitos.items(), key=lambda item: -item[1]):
         usuarios = ", ".join(sorted(usuarios_por_ip[ip]))
-        print(f"  - {ip}: {n} falhas | usuários tentados: {usuarios}")
+        print(f"  - {ip}: {quantidade} falhas | usuários tentados: {usuarios}")
     if not suspeitos:
-        print("  Nenhum IP acima do limite. Bom sinal.")
+        print("  Nenhum IP acima do limite.")
 
 
 def main():
@@ -173,18 +227,20 @@ def main():
     sub = parser.add_subparsers(dest="comando", required=True)
 
     p_senha = sub.add_parser("senha", help="Avaliar ou gerar senha forte")
-    p_senha.add_argument("--avaliar", help="Senha de exemplo (nunca a real)")
+    p_senha.add_argument("--avaliar", action="store_true", help="Solicitar senha de exemplo com entrada oculta")
     p_senha.add_argument("--gerar", type=int, metavar="N", help="Gerar senha com N caracteres")
     p_senha.set_defaults(func=cmd_senha)
 
-    p_scan = sub.add_parser("scan", help="Inventário de portas da rede local")
-    p_scan.add_argument("--host", required=True, help="Host da sua rede")
-    p_scan.add_argument("--portas", default="21,22,23,80,443,3306,5432,6379,8080")
+    p_scan = sub.add_parser("scan", help="Inventário de portas privadas/locais")
+    p_scan.add_argument("--host", required=True, type=parse_private_host,
+                        help="IP privado, loopback ou link-local (sem hostname)")
+    p_scan.add_argument("--portas", type=parse_portas,
+                        default=parse_portas("21,22,23,80,443,3306,5432,6379,8080"))
     p_scan.set_defaults(func=cmd_scan)
 
     p_log = sub.add_parser("log", help="Detectar força bruta em log SSH")
     p_log.add_argument("--log", required=True, help="Caminho do arquivo de log")
-    p_log.add_argument("--limite", type=int, default=5)
+    p_log.add_argument("--limite", type=positive_int, default=5)
     p_log.set_defaults(func=cmd_log)
 
     args = parser.parse_args()

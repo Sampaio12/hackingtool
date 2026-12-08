@@ -85,9 +85,9 @@ class InputAndLogSafetyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             log = Path(tmp) / "auth.log"
             log.write_text(
-                "Failed password for root from 203.0.113.8 port 22 ssh2\\n"
-                "Failed password for root from 2001:db8::8 port 22 ssh2\\n"
-                "Failed password for root from 999.999.999.999 port 22 ssh2\\n",
+                "Failed password for root from 203.0.113.8 port 22 ssh2\n"
+                "Failed password for root from 2001:db8::8 port 22 ssh2\n"
+                "Failed password for root from 999.999.999.999 port 22 ssh2\n",
                 encoding="utf-8",
             )
             output = io.StringIO()

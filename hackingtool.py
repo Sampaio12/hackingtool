@@ -95,8 +95,20 @@ def parse_private_host(value):
         address = ipaddress.ip_address(value)
     except ValueError as exc:
         raise argparse.ArgumentTypeError("Use um endereço IP literal, não um hostname.") from exc
-    if not (address.is_private or address.is_loopback or address.is_link_local):
-        raise argparse.ArgumentTypeError("Por segurança, o scan aceita apenas IP privado, loopback ou link-local.")
+    allowed_networks = (
+        ipaddress.ip_network("10.0.0.0/8"),
+        ipaddress.ip_network("172.16.0.0/12"),
+        ipaddress.ip_network("192.168.0.0/16"),
+        ipaddress.ip_network("127.0.0.0/8"),
+        ipaddress.ip_network("169.254.0.0/16"),
+        ipaddress.ip_network("fc00::/7"),
+        ipaddress.ip_network("fe80::/10"),
+        ipaddress.ip_network("::1/128"),
+    )
+    if not any(address.version == network.version and address in network for network in allowed_networks):
+        raise argparse.ArgumentTypeError(
+            "Por segurança, o scan aceita apenas RFC1918, ULA, loopback ou link-local."
+        )
     if address.is_multicast or address.is_unspecified or address.is_reserved:
         raise argparse.ArgumentTypeError("Endereço IP não permitido para scan.")
     return str(address)

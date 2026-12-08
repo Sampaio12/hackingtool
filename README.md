@@ -6,7 +6,7 @@ Kit defensivo de segurança em Python — um só comando, três ferramentas.
 
 | Comando | Para que serve |
 |---|---|
-| `senha` | Avalia a força de uma senha de exemplo (nota 0–6) e gera uma senha forte |
+| `senha` | Avalia a força de uma senha de exemplo (nota 0–6) e gera uma senha forte com tamanho validado (8–1024) |
 | `scan` | Inventário de portas abertas na sua rede, com serviço e risco |
 | `log` | Detecta tentativas de força bruta em logs SSH e lista os IPs suspeitos |
 
@@ -23,6 +23,14 @@ python hackingtool.py scan --host 192.168.1.1 --portas 22,80,443,3306
 
 # Log SSH
 python hackingtool.py log --log exemplo_auth.log --limite 5
+```
+
+## Testes
+
+Execute a suíte automatizada com a biblioteca padrão:
+
+```bash
+python -m unittest discover -s tests -v
 ```
 
 ## Por que é útil para uma empresa

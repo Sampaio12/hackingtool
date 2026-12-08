@@ -21,6 +21,6 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: CLI smoke test
         run: |
-          python hackingtool.py senha --gerar 16
+          python hackingtool.py senha --gerar 16 > /dev/null
           python hackingtool.py senha --avaliar "Exemplo123!"
           python hackingtool.py log --log exemplo_auth.log --limite 5

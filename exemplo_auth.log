@@ -10,4 +10,4 @@ Dec  5 10:00:28 servidor sshd[1242]: Failed password for root from 203.0.113.10 
 Dec  5 10:01:00 servidor sshd[1243]: Failed password for root from 198.51.100.7 port 22 ssh2
 Dec  5 10:01:05 servidor sshd[1244]: Failed password for root from 198.51.100.7 port 22 ssh2
 Dec  5 10:01:10 servidor sshd[1245]: Failed password for root from 198.51.100.7 port 22 ssh2
-Dec  5 10:02:00 servidor sshd[1246]: Accepted password for marcelo from 192.168.1.10 port 22 ssh2
+Dec  5 10:02:00 servidor sshd[1246]: Accepted password for analyst from 192.0.2.10 port 22 ssh2

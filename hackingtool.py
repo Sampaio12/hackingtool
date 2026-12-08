@@ -25,6 +25,8 @@ import sys
 from collections import Counter, defaultdict
 
 SIMBOLOS = "!@#$%&*?+-="
+TAMANHO_MINIMO = 8
+TAMANHO_MAXIMO = 1024
 
 PORTAS_COMUNS = {
     21: ("FTP", "alto — transfere senha sem criptografia"),
@@ -77,11 +79,19 @@ def avaliar_senha(senha):
 
 
 def gerar_senha(tamanho=16):
-    alfabeto = string.ascii_letters + string.digits + SIMBOLOS
-    while True:
-        senha = "".join(secrets.choice(alfabeto) for _ in range(tamanho))
-        if avaliar_senha(senha)[0].startswith("Forte"):
-            return senha
+    """Gera uma senha forte com CSPRNG e tamanho validado."""
+    if not isinstance(tamanho, int) or isinstance(tamanho, bool):
+        raise ValueError("O tamanho deve ser um número inteiro.")
+    if not TAMANHO_MINIMO <= tamanho <= TAMANHO_MAXIMO:
+        raise ValueError(
+            f"O tamanho deve estar entre {TAMANHO_MINIMO} e {TAMANHO_MAXIMO} caracteres."
+        )
+    grupos = (string.ascii_lowercase, string.ascii_uppercase, string.digits, SIMBOLOS)
+    caracteres = [secrets.choice(grupo) for grupo in grupos]
+    alfabeto = "".join(grupos)
+    caracteres.extend(secrets.choice(alfabeto) for _ in range(tamanho - len(caracteres)))
+    secrets.SystemRandom().shuffle(caracteres)
+    return "".join(caracteres)
 
 
 def cmd_senha(args):
@@ -91,10 +101,10 @@ def cmd_senha(args):
         print(f"Nota: {nota}/6 — {veredito}")
         for p in pontos:
             print(f"  - {p}")
-    if args.gerar:
+    if args.gerar is not None:
         print(f"Senha gerada ({args.gerar} caracteres): {gerar_senha(args.gerar)}")
         print("Guarde-a num gerenciador de senhas. Não a reuse em outros sites.")
-    if not args.avaliar and not args.gerar:
+    if not args.avaliar and args.gerar is None:
         print("Use --avaliar \"Exemplo123!\" ou --gerar 16")
 
 

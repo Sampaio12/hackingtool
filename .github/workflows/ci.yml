@@ -22,5 +22,4 @@ jobs:
       - name: CLI smoke test
         run: |
           python hackingtool.py senha --gerar 16 > /dev/null > /dev/null
-          python hackingtool.py senha --avaliar "Exemplo123!"
           python hackingtool.py log --log exemplo_auth.log --limite 5

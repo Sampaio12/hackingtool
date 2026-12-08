@@ -14,7 +14,7 @@ Kit defensivo de segurança em Python — um só comando, três ferramentas.
 
 ```bash
 # Senha
-python hackingtool.py senha --avaliar "Teste123!"
+python hackingtool.py senha --avaliar  # entrada oculta
 python hackingtool.py senha --gerar 16
 
 # Rede local
@@ -36,6 +36,12 @@ python -m unittest discover -s tests -v
 ## Por que é útil para uma empresa
 
 Junta em um só lugar três tarefas que um analista júnior de segurança faz no dia a dia: cuidar de credencial, saber o que está exposto na rede e ler um log para detectar um ataque em andamento.
+
+## Limites de segurança
+
+- A avaliação de senha é heurística; não verifica bases de senhas vazadas. A senha de exemplo é solicitada com entrada oculta e não deve ser a sua senha real.
+- O scanner aceita somente IP privado, loopback ou link-local (sem resolução de hostname), portas entre 1 e 65535 e no máximo 256 portas por execução.
+- O detector valida endereços IPv4/IPv6 encontrados nos logs e não registra o conteúdo integral das linhas.
 
 ## Uso ético
 
